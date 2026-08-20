@@ -39,3 +39,7 @@ docs/superpowers/
 # superpowers SDD workspace (local scratch)
 
 .superpowers/
+
+# Byte-compiled helper scripts under .github/scripts
+__pycache__/
+*.pyc

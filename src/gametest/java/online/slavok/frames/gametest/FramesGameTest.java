@@ -1,7 +1,10 @@
 package online.slavok.frames.gametest;
 
 import online.slavok.frames.SimpleFramesMod;
-//? if >=1.21.2 {
+// The annotation-based harness (fabric-gametest-api-v1 3.x) first ships in the
+// fabric-api line for 1.21.5; the 1.21.2-1.21.4 builds still only have the
+// FabricGameTest interface, so the split is 1.21.5, not 1.21.2.
+//? if >=1.21.5 {
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 //?} else {
 /*import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -30,13 +33,13 @@ import net.minecraft.util.math.Direction;
  * Only the GameTest harness (interface / annotation / context type / finish call)
  * is branched per version; the body touches only this mod's own API.
  */
-//? if >=1.21.2 {
+//? if >=1.21.5 {
 public class FramesGameTest {
 //?} else {
 /*public class FramesGameTest implements FabricGameTest {*/
 //?}
 
-    //? if >=1.21.2 {
+    //? if >=1.21.5 {
     @GameTest
     //?} elif >=1.19 {
     /*@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)*/

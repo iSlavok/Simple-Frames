@@ -105,8 +105,11 @@ Built from a single source with [Stonecutter](https://stonecutter.kikugie.dev/):
 | 1.20.4 | 1.20 – 1.20.4 | 17 |
 | 1.20.6 | 1.20.5 – 1.20.6 | 21 |
 | 1.21.1 | 1.21 – 1.21.1 | 21 |
-| 1.21.8 | 1.21.2 – 1.21.8 | 21 |
-| 1.21.10 | 1.21.9 – 1.21.11 | 21 |
+| 1.21.3 | 1.21.2 – 1.21.3 | 21 |
+| 1.21.4 | 1.21.4 | 21 |
+| 1.21.8 | 1.21.5 – 1.21.8 | 21 |
+| 1.21.10 | 1.21.9 – 1.21.10 | 21 |
+| 1.21.11 | 1.21.11 | 21 |
 | 26.1.2 | 26.1 – 26.1.2 | 25 |
 | 26.2 | 26.2 | 25 |
 
@@ -120,6 +123,14 @@ Requires a JDK matching the newest target you build (**JDK 25** to build the 26.
 ```
 
 Each anchor's jar lands in `versions/<anchor>/build/libs/`.
+
+An anchor is compiled against a single Minecraft version but claims the whole band, and compiling proves nothing about the versions it was not compiled against — Mojang and Fabric both move members within a patch band, which ships as a `NoSuchMethodError` on somebody's server. So CI also runs:
+
+```bash
+.github/scripts/check-binary-compat.sh   # after ./gradlew assemble
+```
+
+It resolves every Minecraft member each jar actually calls against every version that jar claims: intermediary ids for the yarn anchors, the real server jar (name + descriptor) for the unobfuscated 26.x ones. Widening a band means adding the version to `gameVersions` and letting this pass — the `minecraft` range in `fabric.mod.json` is derived from that list, never written by hand.
 
 ## Server plugin (Paper / Purpur / Folia)
 

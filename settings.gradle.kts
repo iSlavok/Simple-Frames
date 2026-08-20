@@ -19,7 +19,22 @@ stonecutter {
         // fabric.mod.json. Split points follow the APIs this mod actually touches:
         // DataComponents (1.20.5), the Entity#damage +ServerWorld param (1.21.2),
         // and the Java level bumps.
-        versions("1.18.2", "1.19.4", "1.20.4", "1.20.6", "1.21.1", "1.21.8", "1.21.10")
+        //
+        // Two of the splits exist for intermediary churn rather than a source-level API
+        // change — the same yarn names compile fine, but Fabric re-issued the underlying
+        // intermediary ids, so a jar built against the newer anchor dies with a
+        // NoSuchMethodError on the older patches:
+        //   1.21.3  — ServerWorld#spawnParticles was re-issued in 1.21.4.
+        //   1.21.4  — PlayerEntity#isCreative was re-issued in 1.21.5, so neither
+        //             1.21.2-1.21.3 nor 1.21.4 can use the 1.21.8 jar.
+        //   1.21.11 — command permissions moved from integer op levels to named
+        //             permissions (net.minecraft.command.permission), removing
+        //             ServerCommandSource#hasPermissionLevel that the 1.21.10 jar calls.
+        // .github/scripts/check-binary-compat.sh proves every claimed patch resolves.
+        versions(
+            "1.18.2", "1.19.4", "1.20.4", "1.20.6", "1.21.1",
+            "1.21.3", "1.21.4", "1.21.8", "1.21.10", "1.21.11",
+        )
         // Minecraft 26+ is unobfuscated and needs JDK 25 + a non-remapping
         // toolchain, so it lives in its own build script and is only registered
         // when the running JDK can build it (keeps the project buildable on 17/21).

@@ -26,6 +26,12 @@ jobs:
       # Stonecutter: one build task builds every version node; yarn anchors also
       # run their gametests via `check`.
       - run: ./gradlew build --stacktrace
+      # Each anchor is compiled against one Minecraft version but claims a band of
+      # patches. Compiling proves nothing about the patches it was not compiled against,
+      # so check every claimed version's intermediary mappings for the members the jar
+      # actually calls. Without this, a deleted method ships and only shows up as a
+      # NoSuchMethodError on a player's server.
+      - run: .github/scripts/check-binary-compat.sh
       - uses: actions/upload-artifact@v4
         with:
           name: jars

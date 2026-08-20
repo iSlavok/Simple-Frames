@@ -20,8 +20,11 @@ data class Mc(
     val fapi: String,         // fabric-api
     val permissions: String,  // me.lucko:fabric-permissions-api
     val java: Int,
-    val depends: String,      // "minecraft" range for fabric.mod.json
-    val gameVersions: List<String>, // published game versions (used by the release pipeline)
+    // Every Minecraft patch this anchor's jar is *proven* to run on, ascending. Drives
+    // both the release pipeline and the fabric.mod.json range (see depends below), and
+    // is what .github/scripts/check-binary-compat.sh verifies against the intermediary
+    // mappings of each listed version.
+    val gameVersions: List<String>,
     // In-game gametests need fabric-gametest-api-v1; loom pulls a fixed gametest
     // fabric-api that only wins the version conflict when this anchor's own
     // fabric-api is at least that new. Older anchors rely on the unit tests instead.
@@ -37,6 +40,13 @@ data class Mc(
     val modmenu: String = "",
 ) {
     val gui: Boolean get() = yacl.isNotEmpty()
+
+    // The fabric.mod.json range is derived from the proven list, never hand-written.
+    // A hand-written open range (">=1.21.9 <1.22") keeps loading the jar on patches
+    // that were never compiled or tested against — that is exactly how the 1.21.11
+    // NoSuchMethodError shipped. Widening support is now: add the patch to
+    // gameVersions, let check-binary-compat.sh confirm it resolves, release.
+    val depends: String get() = ">=${gameVersions.first()} <=${gameVersions.last()}"
 }
 
 val mcVersion = stonecutter.current.version
@@ -47,7 +57,6 @@ val mc = when (mcVersion) {
         fapi = "0.77.0+1.18.2",
         permissions = "0.3.1",
         java = 17,
-        depends = ">=1.18 <1.19",
         gameVersions = listOf("1.18", "1.18.1", "1.18.2"),
     )
     "1.19.4" -> Mc(
@@ -56,7 +65,6 @@ val mc = when (mcVersion) {
         fapi = "0.87.2+1.19.4",
         permissions = "0.3.1",
         java = 17,
-        depends = ">=1.19 <1.20",
         gameVersions = listOf("1.19", "1.19.1", "1.19.2", "1.19.3", "1.19.4"),
         yacl = "3.1.1+1.19.4-fabric",
         modmenu = "6.3.1",
@@ -67,7 +75,6 @@ val mc = when (mcVersion) {
         fapi = "0.97.3+1.20.4",
         permissions = "0.3.1",
         java = 17,
-        depends = ">=1.20 <1.20.5",
         gameVersions = listOf("1.20", "1.20.1", "1.20.2", "1.20.3", "1.20.4"),
         yacl = "3.6.6+1.20.4-fabric",
         modmenu = "9.2.0",
@@ -78,7 +85,6 @@ val mc = when (mcVersion) {
         fapi = "0.100.8+1.20.6",
         permissions = "0.3.1",
         java = 21,
-        depends = ">=1.20.5 <1.21",
         gameVersions = listOf("1.20.5", "1.20.6"),
         gametest = true,
         yacl = "3.6.6+1.20.6-fabric",
@@ -90,11 +96,37 @@ val mc = when (mcVersion) {
         fapi = "0.116.14+1.21.1",
         permissions = "0.3.1",
         java = 21,
-        depends = ">=1.21 <1.21.2",
         gameVersions = listOf("1.21", "1.21.1"),
         gametest = true,
         yacl = "3.8.2+1.21.1-fabric",
         modmenu = "11.0.4",
+    )
+    // 1.21.2-1.21.4 used to ride on the 1.21.8 jar and crashed with NoSuchMethodError,
+    // because two members this mod calls had their intermediary ids re-issued mid-band:
+    // ServerWorld#spawnParticles(ParticleEffect,DDD,I,DDDD) in 1.21.4 and
+    // PlayerEntity#isCreative in 1.21.5. The source is identical on all three anchors;
+    // only the yarn version they compile against differs.
+    "1.21.3" -> Mc(
+        yarn = "1.21.3+build.2",
+        flk = "1.11.0+kotlin.2.0.0",
+        fapi = "0.114.1+1.21.3",
+        permissions = "0.3.1",
+        java = 21,
+        gameVersions = listOf("1.21.2", "1.21.3"),
+        gametest = true,
+        yacl = "3.8.2+1.21.3-fabric",
+        modmenu = "12.0.1",
+    )
+    "1.21.4" -> Mc(
+        yarn = "1.21.4+build.8",
+        flk = "1.11.0+kotlin.2.0.0",
+        fapi = "0.119.4+1.21.4",
+        permissions = "0.3.1",
+        java = 21,
+        gameVersions = listOf("1.21.4"),
+        gametest = true,
+        yacl = "3.8.2+1.21.4-fabric",
+        modmenu = "13.0.4",
     )
     "1.21.8" -> Mc(
         yarn = "1.21.8+build.1",
@@ -102,8 +134,7 @@ val mc = when (mcVersion) {
         fapi = "0.136.1+1.21.8",
         permissions = "0.3.1",
         java = 21,
-        depends = ">=1.21.2 <1.21.9",
-        gameVersions = listOf("1.21.2", "1.21.3", "1.21.4", "1.21.5", "1.21.6", "1.21.7", "1.21.8"),
+        gameVersions = listOf("1.21.5", "1.21.6", "1.21.7", "1.21.8"),
         gametest = true,
         yacl = "3.8.2+1.21.6-fabric",
         modmenu = "15.0.2",
@@ -114,11 +145,25 @@ val mc = when (mcVersion) {
         fapi = "0.138.3+1.21.10",
         permissions = "0.3.1",
         java = 21,
-        depends = ">=1.21.9 <1.22",
-        gameVersions = listOf("1.21.9", "1.21.10", "1.21.11"),
+        gameVersions = listOf("1.21.9", "1.21.10"),
         gametest = true,
         yacl = "3.8.2+1.21.10-fabric",
         modmenu = "16.0.1",
+    )
+    // 1.21.11 landed the command-permission overhaul that was expected in 1.22:
+    // integer operator levels are gone and ServerCommandSource#hasPermissionLevel with
+    // them, so the 1.21.10 jar crashes the server tick loop as soon as a player joins
+    // and the command tree is built. See the >=1.21.11 branch in Permission.kt.
+    "1.21.11" -> Mc(
+        yarn = "1.21.11+build.6",
+        flk = "1.11.0+kotlin.2.0.0",
+        fapi = "0.141.6+1.21.11",
+        permissions = "0.3.1",
+        java = 21,
+        gameVersions = listOf("1.21.11"),
+        gametest = true,
+        yacl = "3.8.2+1.21.11-fabric",
+        modmenu = "17.0.0",
     )
     else -> error("Unconfigured Minecraft version: $mcVersion")
 }
@@ -176,6 +221,18 @@ tasks.test {
     useJUnitPlatform()
 }
 
+// This anchor compiles against one yarn version but claims a whole patch band, and
+// nothing in the build proves the untested patches are binary-compatible. Drop the
+// claimed list next to the jar so .github/scripts/check-binary-compat.sh can verify
+// each one against its intermediary mappings.
+val writeCompatVersions by tasks.registering {
+    val out = layout.buildDirectory.file("compat-versions.txt")
+    val claimed = mc.gameVersions
+    outputs.file(out)
+    doLast { out.get().asFile.writeText(claimed.joinToString("\n", postfix = "\n")) }
+}
+tasks.named("assemble") { dependsOn(writeCompatVersions) }
+
 // Headless in-game gametests (booted server) — see src/gametest. Enabled only on
 // anchors whose fabric-api ships a compatible fabric-gametest-api-v1 (see the
 // gametest flag in the matrix); other versions are covered by the unit tests.
@@ -190,6 +247,10 @@ if (mc.gametest) {
     dependencies {
         "modGametestImplementation"("net.fabricmc.fabric-api:fabric-api:${mc.fapi}")
     }
+    // Loom registers runGameTest but leaves it detached, so `build` was only ever
+    // *compiling* the gametests — a test that never runs proves as much as a version
+    // that was never built. Boot the test server as part of check.
+    tasks.named("check") { dependsOn("runGameTest") }
 }
 
 tasks.processResources {

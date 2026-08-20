@@ -15,12 +15,18 @@ data class Unobf(
     val fapi: String,
     val flk: String,
     val runtimeJava: Int,       // Java the game requires at runtime (fabric.mod.json + mixin level)
-    val depends: String,
+    // Every Minecraft version this anchor's jar is claimed to run on, ascending.
     val gameVersions: List<String>,
     // Client config screen deps (YACL + ModMenu). Present for both 26.x anchors.
     val yacl: String,
     val modmenu: String,
-)
+) {
+    // Derived, never hand-written — same rule as the yarn matrix in build.gradle.kts.
+    // An open ">=26.2 <27" range keeps loading the jar on patches nobody compiled it
+    // against; adding a patch here is a deliberate act, and the release that widens
+    // the range is the release that was actually built for it.
+    val depends: String get() = ">=${gameVersions.first()} <=${gameVersions.last()}"
+}
 
 // Our own bytecode targets 21; Java 21 classes run fine on the game's Java 25
 // runtime. The mixin compatibility level must match the game's class version, so
@@ -33,7 +39,6 @@ val u = when (mcVersion) {
         fapi = "0.155.2+26.1.2",
         flk = "1.13.13+kotlin.2.4.10",
         runtimeJava = 25,
-        depends = ">=26.1 <26.2",
         gameVersions = listOf("26.1", "26.1.1", "26.1.2"),
         yacl = "3.9.6+26.1-fabric",
         modmenu = "18.0.0",
@@ -42,7 +47,6 @@ val u = when (mcVersion) {
         fapi = "0.155.2+26.2",
         flk = "1.13.13+kotlin.2.4.10",
         runtimeJava = 25,
-        depends = ">=26.2 <27",
         gameVersions = listOf("26.2"),
         yacl = "3.9.6+26.2-fabric",
         modmenu = "20.0.1",
@@ -96,6 +100,18 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+// Mirrors the yarn anchors: publish the claimed patch band next to the jar for
+// .github/scripts/check-binary-compat.sh. These nodes are unobfuscated, so the
+// script has no intermediary mappings to check them against and reports them as
+// skipped — the file still keeps the manifest format uniform across all anchors.
+val writeCompatVersions by tasks.registering {
+    val out = layout.buildDirectory.file("compat-versions.txt")
+    val claimed = u.gameVersions
+    outputs.file(out)
+    doLast { out.get().asFile.writeText(claimed.joinToString("\n", postfix = "\n")) }
+}
+tasks.named("assemble") { dependsOn(writeCompatVersions) }
 
 tasks.processResources {
     val props = mapOf(
