@@ -63,6 +63,7 @@ tasks.processResources {
 
 tasks.shadowJar {
     archiveClassifier.set("")
+    from(rootDir.resolve("../LICENSE")) { rename { "LICENSE_simple-frames-plugin" } }
     // Only kotlin-stdlib is bundled (no other runtime deps); no relocation needed as
     // Paper isolates each plugin in its own classloader.
 }
