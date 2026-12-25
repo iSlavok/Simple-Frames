@@ -1,7 +1,12 @@
 package online.slavok.frames.commands
 
 import com.mojang.brigadier.CommandDispatcher
+//? if >=26.4 {
+/*// 26.4 refuses Brigadier's own argument types; the game ships drop-in replacements.
+import net.minecraft.commands.arguments.BooleanArgument as BoolArgumentType*/
+//?} else {
 import com.mojang.brigadier.arguments.BoolArgumentType
+//?}
 //? if >=1.22 {
 /*import net.minecraft.commands.Commands as CommandManager
 import net.minecraft.commands.Commands.literal

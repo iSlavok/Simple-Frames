@@ -1,15 +1,16 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("dev.kikugie.stonecutter")
-    id("fabric-loom") version "1.17.17"
+    id("fabric-loom") version "1.20.2"
     // 2.4.10 (not 2.0) so the compiler runs on JDK 25 too — the release job builds
     // every node (yarn + 26.x) on JDK 25, and Kotlin 2.0 can't parse the "25.x"
     // version string. Matches the unobfuscated node's Kotlin.
     kotlin("jvm") version "2.4.10"
-    id("me.modmuss50.mod-publish-plugin") version "0.8.4"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 // Per-version matrix. Everything that differs between Minecraft versions lives here;
@@ -22,8 +23,7 @@ data class Mc(
     val java: Int,
     // Every Minecraft patch this anchor's jar is *proven* to run on, ascending. Drives
     // both the release pipeline and the fabric.mod.json range (see depends below), and
-    // is what .github/scripts/check-binary-compat.sh verifies against the intermediary
-    // mappings of each listed version.
+    // is what scripts/verify_compat.py checks against the real files of each version.
     val gameVersions: List<String>,
     // In-game gametests need fabric-gametest-api-v1; loom pulls a fixed gametest
     // fabric-api that only wins the version conflict when this anchor's own
@@ -45,7 +45,7 @@ data class Mc(
     // A hand-written open range (">=1.21.9 <1.22") keeps loading the jar on patches
     // that were never compiled or tested against — that is exactly how the 1.21.11
     // NoSuchMethodError shipped. Widening support is now: add the patch to
-    // gameVersions, let check-binary-compat.sh confirm it resolves, release.
+    // gameVersions, let scripts/check.sh confirm it, release.
     val depends: String get() = ">=${gameVersions.first()} <=${gameVersions.last()}"
 }
 
@@ -93,13 +93,13 @@ val mc = when (mcVersion) {
     "1.21.1" -> Mc(
         yarn = "1.21.1+build.3",
         flk = "1.12.3+kotlin.2.0.21",
-        fapi = "0.116.14+1.21.1",
+        fapi = "0.116.19+1.21.1",
         permissions = "0.3.1",
         java = 21,
         gameVersions = listOf("1.21", "1.21.1"),
         gametest = true,
         yacl = "3.8.2+1.21.1-fabric",
-        modmenu = "11.0.4",
+        modmenu = "11.0.5",
     )
     // 1.21.2-1.21.4 used to ride on the 1.21.8 jar and crashed with NoSuchMethodError,
     // because two members this mod calls had their intermediary ids re-issued mid-band:
@@ -142,7 +142,7 @@ val mc = when (mcVersion) {
     "1.21.10" -> Mc(
         yarn = "1.21.10+build.2",
         flk = "1.11.0+kotlin.2.0.0",
-        fapi = "0.138.3+1.21.10",
+        fapi = "0.138.4+1.21.10",
         permissions = "0.3.1",
         java = 21,
         gameVersions = listOf("1.21.9", "1.21.10"),
@@ -157,7 +157,7 @@ val mc = when (mcVersion) {
     "1.21.11" -> Mc(
         yarn = "1.21.11+build.6",
         flk = "1.11.0+kotlin.2.0.0",
-        fapi = "0.141.6+1.21.11",
+        fapi = "0.141.7+1.21.11",
         permissions = "0.3.1",
         java = 21,
         gameVersions = listOf("1.21.11"),
@@ -221,17 +221,25 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// This anchor compiles against one yarn version but claims a whole patch band, and
-// nothing in the build proves the untested patches are binary-compatible. Drop the
-// claimed list next to the jar so .github/scripts/check-binary-compat.sh can verify
-// each one against its intermediary mappings.
-val writeCompatVersions by tasks.registering {
-    val out = layout.buildDirectory.file("compat-versions.txt")
+// This jar is compiled against one Minecraft version but claims a whole band of patches.
+// Describe that claim next to the jar: scripts/verify_compat.py and scripts/smoke_server.py
+// read it and prove every claimed version, instead of trusting the list above.
+val writeCompatManifest by tasks.registering {
+    val jarFile = tasks.named<AbstractArchiveTask>("remapJar").flatMap { it.archiveFile }
+    val manifest = layout.buildDirectory.file("compat.json")
+    val anchor = mcVersion
     val claimed = mc.gameVersions
-    outputs.file(out)
-    doLast { out.get().asFile.writeText(claimed.joinToString("\n", postfix = "\n")) }
+    inputs.property("claimed", claimed)
+    inputs.property("jar", jarFile.map { it.asFile.absolutePath })
+    outputs.file(manifest)
+    doLast {
+        val versions = claimed.joinToString(", ") { "\"$it\"" }
+        manifest.get().asFile.writeText(
+            """{"jar": "${jarFile.get().asFile.invariantSeparatorsPath}", "anchor": "$anchor", "minecraft": [$versions]}""" + "\n",
+        )
+    }
 }
-tasks.named("assemble") { dependsOn(writeCompatVersions) }
+tasks.named("assemble") { dependsOn(writeCompatManifest) }
 
 // Headless in-game gametests (booted server) — see src/gametest. Enabled only on
 // anchors whose fabric-api ships a compatible fabric-gametest-api-v1 (see the
@@ -258,6 +266,10 @@ tasks.processResources {
         "version" to project.version,
         "java_level" to mc.java,
         "minecraft_dep" to mc.depends,
+        // Fabric API called itself just "fabric" up to 1.19.1 and kept that as an alias
+        // through all of 1.x, so this id works on every yarn-era version. Asking for
+        // "fabric-api" made the mod refuse to start on 1.18, 1.18.1, 1.19 and 1.19.1.
+        "fabric_api_id" to "fabric",
         "gui" to mc.gui,
     )
     inputs.properties(props)
@@ -268,6 +280,9 @@ tasks.withType<JavaCompile>().configureEach { options.release.set(mc.java) }
 
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions.jvmTarget.set(JvmTarget.fromTarget(mc.java.toString()))
+    // Only use stdlib API that the oldest fabric-language-kotlin we accept ships
+    // (see the fabric-language-kotlin entry in fabric.mod.json).
+    compilerOptions.apiVersion.set(KotlinVersion.KOTLIN_2_0)
 }
 
 java {

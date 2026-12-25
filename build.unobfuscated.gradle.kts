@@ -1,14 +1,15 @@
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 // Build script for the unobfuscated era (Minecraft 26+). No Yarn mappings exist;
 // the game ships with Mojang names, so this uses the non-remapping Loom variant.
 plugins {
     id("dev.kikugie.stonecutter")
-    id("net.fabricmc.fabric-loom") version "1.17.17" // non-remapping variant
+    id("net.fabricmc.fabric-loom") version "1.20.2" // non-remapping variant
     kotlin("jvm") version "2.4.10"
-    id("me.modmuss50.mod-publish-plugin") version "0.8.4"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 data class Unobf(
@@ -17,7 +18,7 @@ data class Unobf(
     val runtimeJava: Int,       // Java the game requires at runtime (fabric.mod.json + mixin level)
     // Every Minecraft version this anchor's jar is claimed to run on, ascending.
     val gameVersions: List<String>,
-    // Client config screen deps (YACL + ModMenu). Present for both 26.x anchors.
+    // Client config screen deps (YACL + ModMenu). Present for every 26.x anchor.
     val yacl: String,
     val modmenu: String,
 ) {
@@ -36,20 +37,38 @@ val compileJava = 21
 val mcVersion = stonecutter.current.version
 val u = when (mcVersion) {
     "26.1.2" -> Unobf(
-        fapi = "0.155.2+26.1.2",
+        fapi = "0.155.5+26.1.2",
         flk = "1.13.13+kotlin.2.4.10",
         runtimeJava = 25,
         gameVersions = listOf("26.1", "26.1.1", "26.1.2"),
-        yacl = "3.9.6+26.1-fabric",
+        yacl = "3.9.12+26.1-fabric",
         modmenu = "18.0.0",
     )
     "26.2" -> Unobf(
-        fapi = "0.155.2+26.2",
+        fapi = "0.161.2+26.2",
         flk = "1.13.13+kotlin.2.4.10",
         runtimeJava = 25,
         gameVersions = listOf("26.2"),
-        yacl = "3.9.6+26.2-fabric",
-        modmenu = "20.0.1",
+        yacl = "3.9.12+26.2-fabric",
+        modmenu = "20.0.5",
+    )
+    // 26.3 removed AxeItem and turned SoundEvents.AXE_WAX_OFF into a Holder.
+    "26.3" -> Unobf(
+        fapi = "0.170.0+26.3",
+        flk = "1.13.13+kotlin.2.4.10",
+        runtimeJava = 25,
+        gameVersions = listOf("26.3"),
+        yacl = "3.9.12+26.3-fabric",
+        modmenu = "21.0.3",
+    )
+    // 26.4 did the same to HONEYCOMB_WAX_ON and widened SHIELD_BLOCK's type.
+    "26.4.1" -> Unobf(
+        fapi = "0.170.1+26.4.1",
+        flk = "1.13.13+kotlin.2.4.10",
+        runtimeJava = 25,
+        gameVersions = listOf("26.4", "26.4.1"),
+        yacl = "3.9.12+26.4-fabric",
+        modmenu = "22.0.0-rc.3",
     )
     else -> error("Unconfigured Minecraft version: $mcVersion")
 }
@@ -101,23 +120,32 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// Mirrors the yarn anchors: publish the claimed patch band next to the jar for
-// .github/scripts/check-binary-compat.sh. These nodes are unobfuscated, so the
-// script has no intermediary mappings to check them against and reports them as
-// skipped — the file still keeps the manifest format uniform across all anchors.
-val writeCompatVersions by tasks.registering {
-    val out = layout.buildDirectory.file("compat-versions.txt")
+// This jar is compiled against one Minecraft version but claims a whole band of patches.
+// Describe that claim next to the jar: scripts/verify_compat.py and scripts/smoke_server.py
+// read it and prove every claimed version, instead of trusting the list above.
+val writeCompatManifest by tasks.registering {
+    val jarFile = tasks.named<AbstractArchiveTask>("jar").flatMap { it.archiveFile }
+    val manifest = layout.buildDirectory.file("compat.json")
+    val anchor = mcVersion
     val claimed = u.gameVersions
-    outputs.file(out)
-    doLast { out.get().asFile.writeText(claimed.joinToString("\n", postfix = "\n")) }
+    inputs.property("claimed", claimed)
+    inputs.property("jar", jarFile.map { it.asFile.absolutePath })
+    outputs.file(manifest)
+    doLast {
+        val versions = claimed.joinToString(", ") { "\"$it\"" }
+        manifest.get().asFile.writeText(
+            """{"jar": "${jarFile.get().asFile.invariantSeparatorsPath}", "anchor": "$anchor", "minecraft": [$versions]}""" + "\n",
+        )
+    }
 }
-tasks.named("assemble") { dependsOn(writeCompatVersions) }
+tasks.named("assemble") { dependsOn(writeCompatManifest) }
 
 tasks.processResources {
     val props = mapOf(
         "version" to project.version,
         "java_level" to u.runtimeJava,
         "minecraft_dep" to u.depends,
+        "fabric_api_id" to "fabric-api", // the old "fabric" alias is gone in 26+
         "gui" to true,
     )
     inputs.properties(props)
@@ -128,6 +156,7 @@ tasks.withType<JavaCompile>().configureEach { options.release.set(compileJava) }
 
 tasks.withType<KotlinCompile>().configureEach {
     compilerOptions.jvmTarget.set(JvmTarget.fromTarget(compileJava.toString()))
+    compilerOptions.apiVersion.set(KotlinVersion.KOTLIN_2_0) // see build.gradle.kts
 }
 
 java {

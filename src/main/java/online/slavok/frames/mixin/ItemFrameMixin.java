@@ -3,20 +3,22 @@ package online.slavok.frames.mixin;
 //? if >=1.22 {
 /*import online.slavok.frames.SimpleFramesMod;
 import online.slavok.frames.FrameTags;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -51,7 +53,7 @@ public class ItemFrameMixin {
 				// Under full lock, a deliberate left-click with an axe removes the wax
 				// (durability), instead of being denied — the only way left-click can act.
 				if (SimpleFramesMod.CONFIG.axeButton.allowsLeft() && source.getEntity() instanceof Player axePlayer
-						&& axePlayer.getMainHandItem().getItem() instanceof AxeItem) {
+						&& axePlayer.getMainHandItem().is(ItemTags.AXES)) {
 					ItemStack axe = axePlayer.getMainHandItem();
 					if (!axePlayer.isCreative() && SimpleFramesMod.CONFIG.doAxeBreak && consumesDurability(world, axe)) {
 						if (axe.getDamageValue() < axe.getMaxDamage() - 1) {
@@ -62,14 +64,14 @@ public class ItemFrameMixin {
 					}
 					this.simpleframes$protectItemDrop = true;
 					FrameTags.remove(self, FrameTags.WAXED);
-					world.playSound(null, self.blockPosition(), SoundEvents.AXE_WAX_OFF, SoundSource.BLOCKS, 1f, 1.5f);
+					world.playSound(null, self.blockPosition(), sound(SoundEvents.AXE_WAX_OFF), SoundSource.BLOCKS, 1f, 1.5f);
 					world.sendParticles(ParticleTypes.WAX_OFF, self.getX(), self.getY(), self.getZ(), 7, 0.2, 0.2, 0.2, 0.1);
 					cir.setReturnValue(false);
 					cir.cancel();
 					return;
 				}
 				if (source.getEntity() instanceof Player && self.level() instanceof ServerLevel sl) {
-					sl.playSound(null, self.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.8f, 1.5f);
+					sl.playSound(null, self.blockPosition(), sound(SoundEvents.SHIELD_BLOCK), SoundSource.NEUTRAL, 0.8f, 1.5f);
 				}
 				cir.setReturnValue(false);
 				cir.cancel();
@@ -118,7 +120,7 @@ public class ItemFrameMixin {
 					&& !FrameTags.has(frame, FrameTags.WAXED) && !frame.getItem().isEmpty()) {
 				if (!player.isCreative() && SimpleFramesMod.CONFIG.doHoneycombConsume) { itemStackInHand.shrink(1); }
 				FrameTags.add(frame, FrameTags.WAXED);
-				world.playSound(null, frame.blockPosition(), SoundEvents.HONEYCOMB_WAX_ON, SoundSource.BLOCKS, 1f, 1.5f);
+				world.playSound(null, frame.blockPosition(), sound(SoundEvents.HONEYCOMB_WAX_ON), SoundSource.BLOCKS, 1f, 1.5f);
 				world.sendParticles(ParticleTypes.WAX_ON, frame.getX(), frame.getY(), frame.getZ(), 7, 0.2, 0.2, 0.2, 0.1);
 				cir.setReturnValue(true);
 				cir.cancel();
@@ -127,7 +129,7 @@ public class ItemFrameMixin {
 
 			if (SimpleFramesMod.CONFIG.enableWax && FrameTags.has(frame, FrameTags.WAXED) && !frame.getItem().isEmpty()) {
 				FrameTags.remove(frame, FrameTags.WAXED);
-				world.playSound(null, frame.blockPosition(), SoundEvents.AXE_WAX_OFF, SoundSource.BLOCKS, 1f, 1.5f);
+				world.playSound(null, frame.blockPosition(), sound(SoundEvents.AXE_WAX_OFF), SoundSource.BLOCKS, 1f, 1.5f);
 				world.sendParticles(ParticleTypes.WAX_OFF, frame.getX(), frame.getY(), frame.getZ(), 7, 0.2, 0.2, 0.2, 0.1);
 			}
 		} catch (Exception e) {
@@ -189,7 +191,7 @@ public class ItemFrameMixin {
 			if (!SimpleFramesMod.CONFIG.enableWax) return;
 			boolean waxed = FrameTags.has(frame, FrameTags.WAXED);
 
-			if (waxed && held.getItem() instanceof AxeItem && SimpleFramesMod.CONFIG.axeButton.allowsRight()) {
+			if (waxed && held.is(ItemTags.AXES) && SimpleFramesMod.CONFIG.axeButton.allowsRight()) {
 				if (!player.isCreative() && SimpleFramesMod.CONFIG.doAxeBreak && consumesDurability(serverLevel, held)) {
 					if (held.getDamageValue() < held.getMaxDamage() - 1) {
 						held.setDamageValue(held.getDamageValue() + 1);
@@ -198,7 +200,7 @@ public class ItemFrameMixin {
 					}
 				}
 				FrameTags.remove(frame, FrameTags.WAXED);
-				serverLevel.playSound(null, frame.blockPosition(), SoundEvents.AXE_WAX_OFF, SoundSource.BLOCKS, 1f, 1.5f);
+				serverLevel.playSound(null, frame.blockPosition(), sound(SoundEvents.AXE_WAX_OFF), SoundSource.BLOCKS, 1f, 1.5f);
 				serverLevel.sendParticles(ParticleTypes.WAX_OFF, frame.getX(), frame.getY(), frame.getZ(), 7, 0.2, 0.2, 0.2, 0.1);
 				cir.setReturnValue(InteractionResult.SUCCESS);
 				cir.cancel();
@@ -209,7 +211,7 @@ public class ItemFrameMixin {
 					&& SimpleFramesMod.CONFIG.honeycombButton.allowsRight()) {
 				if (!player.isCreative() && SimpleFramesMod.CONFIG.doHoneycombConsume) held.shrink(1);
 				FrameTags.add(frame, FrameTags.WAXED);
-				serverLevel.playSound(null, frame.blockPosition(), SoundEvents.HONEYCOMB_WAX_ON, SoundSource.BLOCKS, 1f, 1.5f);
+				serverLevel.playSound(null, frame.blockPosition(), sound(SoundEvents.HONEYCOMB_WAX_ON), SoundSource.BLOCKS, 1f, 1.5f);
 				serverLevel.sendParticles(ParticleTypes.WAX_ON, frame.getX(), frame.getY(), frame.getZ(), 7, 0.2, 0.2, 0.2, 0.1);
 				cir.setReturnValue(InteractionResult.SUCCESS);
 				cir.cancel();
@@ -218,7 +220,7 @@ public class ItemFrameMixin {
 
 			if (waxed) {
 				if (hand == InteractionHand.MAIN_HAND) {
-					serverLevel.playSound(null, frame.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.NEUTRAL, 0.8f, 1.5f);
+					serverLevel.playSound(null, frame.blockPosition(), sound(SoundEvents.SHIELD_BLOCK), SoundSource.NEUTRAL, 0.8f, 1.5f);
 				}
 				cir.setReturnValue(InteractionResult.SUCCESS);
 				cir.cancel();
@@ -290,6 +292,16 @@ public class ItemFrameMixin {
 			SimpleFramesMod.LOGGER.error("SimpleFrames error resolving Unbreaking level: " + e);
 			return 0;
 		}
+	}
+
+	// Mojang is moving SoundEvents constants from SoundEvent to Holder<SoundEvent> a few at a
+	// time (AXE_WAX_OFF in 26.3, HONEYCOMB_WAX_ON in 26.4). Two overloads accept either form.
+	private static SoundEvent sound(SoundEvent event) {
+		return event;
+	}
+
+	private static SoundEvent sound(Holder<SoundEvent> event) {
+		return event.value();
 	}
 }
 *///?} else {

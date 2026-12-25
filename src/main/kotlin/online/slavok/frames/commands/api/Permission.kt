@@ -1,13 +1,31 @@
 package online.slavok.frames.commands.api
 
-//? if >=1.22 {
+//? if >=26.2 {
+/*import net.fabricmc.fabric.api.permission.v1.PermissionPredicates
+import net.minecraft.commands.CommandSourceStack as ServerCommandSource
+import net.minecraft.resources.Identifier
+import net.minecraft.server.permissions.PermissionLevel
+import java.util.function.Predicate
+
+// Fabric API has its own permission API since 26.2, which permission mods such as LuckPerms
+// answer and which falls back to the operator level. It is also the only kind of check that
+// 26.4 still accepts on a command: an arbitrary lambda is refused while the command is being
+// registered ("Unsupported predicate") and the server does not start.
+object Permission {
+    fun require(permission: String, defaultRequiredLevel: Int): Predicate<ServerCommandSource> =
+        PermissionPredicates.require(
+            Identifier.fromNamespaceAndPath(permission.substringBefore('.'), permission.substringAfter('.')),
+            PermissionLevel.byId(defaultRequiredLevel),
+        )
+}*/
+//?} elif >=1.22 {
 /*import net.minecraft.commands.CommandSourceStack as ServerCommandSource
 import net.minecraft.server.permissions.Permissions
 import java.util.function.Predicate
 
-// Minecraft 26 replaced integer operator levels with named command permissions,
-// and fabric-permissions-api isn't published for 26+ yet, so gate on the vanilla
-// command permission matching the requested operator level.
+// Minecraft 26 replaced integer operator levels with named command permissions. The first
+// 26.1 builds of Fabric API have no permission API yet, so gate on the vanilla command
+// permission matching the requested operator level.
 object Permission {
     fun require(permission: String, defaultRequiredLevel: Int): Predicate<ServerCommandSource> {
         val required = when {
