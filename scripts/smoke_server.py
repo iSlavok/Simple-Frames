@@ -25,7 +25,9 @@ An optional `prepare(folder, platform, version)` in the same file runs before th
 starts, e.g. to place a config file written by an older release (platform: fabric or paper).
 
 Servers run offline on 127.0.0.1 only. JDKs 17, 21 and 25 must be installed (macOS
-java_home, or JAVA_HOME_<n>_X64 as on GitHub runners, or JAVA_HOME_<n>).
+java_home, or JAVA_HOME_<n>_X64 as on GitHub runners, or JAVA_HOME_<n>, or unpacked in
+~/.cache/mc-compat/jdks/<n>). Paper 1.13-1.16.5 runs on JDK 8, which proves that a plugin
+claiming those versions really is Java 8 bytecode.
 """
 import argparse
 import importlib.util
@@ -74,7 +76,7 @@ def java_level(version):
         return 21
     if key >= (1, 17):
         return 17
-    return 11 if key >= (1, 14) else 8
+    return 8
 
 
 def java_binary(level):
@@ -82,6 +84,9 @@ def java_binary(level):
         home = os.environ.get(variable)
         if home and Path(home, "bin", "java").exists():
             return Path(home, "bin", "java")
+    for home in (vc.CACHE / "jdks" / str(level), vc.CACHE / "jdks" / str(level) / "Contents" / "Home"):
+        if (home / "bin" / "java").exists():
+            return home / "bin" / "java"
     if sys.platform == "darwin":
         wanted = "1.8" if level == 8 else str(level)
         found = subprocess.run(["/usr/libexec/java_home", "-F", "-v", wanted],
@@ -243,7 +248,7 @@ def packet_ids(version):
     else:
         paths = json.loads(vc.fetch(f"{MC_DATA}/dataPaths.json", vc.CACHE / "packets" / "paths.json"))
         folder = paths["pc"].get(version, {}).get("protocol") or {
-            "1.18.1": "pc/1.18", "1.19.1": "pc/1.19.2"}[version]
+            "1.14.2": "pc/1.14.1", "1.18.1": "pc/1.18", "1.19.1": "pc/1.19.2"}[version]
         data = json.loads(vc.fetch(f"{MC_DATA}/{folder}/protocol.json"))
         for phase in ("configuration", "play"):
             for direction, key in (("in", "toClient"), ("out", "toServer")):
@@ -586,6 +591,11 @@ class Context:
         return bot
 
     def protocol(self):
+        if self.key < (1, 14):  # these jars do not say
+            paths = json.loads(vc.fetch(f"{MC_DATA}/dataPaths.json",
+                                        vc.CACHE / "packets" / "paths.json"))
+            folder = paths["pc"][self.version]["version"]
+            return json.loads(vc.fetch(f"{MC_DATA}/{folder}/version.json"))["version"]
         with zipfile.ZipFile(vc.CACHE / "versions" / self.version / "server.jar") as jar:
             return json.loads(jar.read("version.json"))["protocol_version"]
 
@@ -619,7 +629,7 @@ def run(version, jar, scenario, prepare, options):
         plugin = options.plugin
         base, launcher = base_server(version, None if plugin else options.loader)
         copy_tree(f"{base}/.", folder)
-        if vc.version_key(version) >= (1, 18):
+        if vc.version_key(version) >= (1, 14):
             meta = vc.version_json(version)["downloads"]["server"]
             vc.fetch(meta["url"], vc.CACHE / "versions" / version / "server.jar", meta["sha1"])
         port = free_port()
@@ -659,8 +669,7 @@ def run(version, jar, scenario, prepare, options):
         for rule in ("doDaylightCycle", "doWeatherCycle", "sendCommandFeedback true"):
             if vc.version_key(version) < (1, 21, 11):
                 context.command(f"gamerule {rule if ' ' in rule else rule + ' false'}")
-        if vc.version_key(version) >= (1, 18):
-            scenario(context)
+        scenario(context)
         failures += context.failures
         for bot in context.bots:
             bot.leave()
