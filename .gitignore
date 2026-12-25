@@ -40,6 +40,6 @@ docs/superpowers/
 
 .superpowers/
 
-# Byte-compiled helper scripts under .github/scripts
+# Byte-compiled helper scripts under scripts/
 __pycache__/
 *.pyc
