@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
-"""Binary-compatibility check for the unobfuscated anchors (Minecraft 26+).
+"""Binary-compatibility check for unobfuscated Minecraft anchors (26+).
 
-The yarn anchors are covered by comparing intermediary member ids across versions
-(see check-binary-compat.sh). Minecraft 26+ ships Mojang names and has no
-intermediary, so there is nothing to diff — and name-only matching would be too
-weak anyway, since Mojang keeps a method's name while changing its parameters.
+Yarn-era jars are covered by diffing intermediary member ids (check-binary-compat.sh).
+Minecraft 26+ ships Mojang names and has no intermediary, so there is nothing to
+diff — and matching on names alone would be too weak anyway, since Mojang keeps a
+method's name while changing its parameters.
 
 So this resolves the real thing: every Minecraft member the mod's bytecode calls is
 looked up, by name *and* descriptor, in the actual server jar of every Minecraft
-version the anchor claims to support.
+version the jar claims to support. Supertypes are walked, so a member the mod calls
+on a subclass but that is declared on a parent still counts as present.
+
+Requires JAVA_HOME (or javap on PATH) to be at least the game's Java level. An
+older javap is not merely inconvenient, it is untrustworthy: some releases refuse
+the jar outright ("Unsupported class file version"), others read it quietly and may
+under-report. The script checks the jar's class-file version against javap's own and
+refuses rather than produce a result you cannot rely on.
 
 Limitation: only real bytecode references are checked. Mixin targets live in
 annotation strings and fail differently (a mixin apply error, not a
@@ -28,8 +35,7 @@ from pathlib import Path
 MANIFEST = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 CACHE = Path.home() / ".cache" / "simple-frames-compat"
 
-# Minecraft 26 is compiled for Java 25, so an older javap refuses to read the server
-# jar and every member would look missing. Prefer JAVA_HOME (CI pins JDK 25 there).
+# Prefer JAVA_HOME (CI pins the right JDK there), fall back to PATH.
 JAVAP = str(Path(os.environ["JAVA_HOME"]) / "bin" / "javap") if os.environ.get("JAVA_HOME") else "javap"
 
 # `// Method net/minecraft/world/item/ItemStack.shrink:(I)V` in javap -c output.
@@ -108,6 +114,29 @@ def server_jar(version: str) -> Path | None:
             return out
     bundler.rename(out)
     return out
+
+
+def require_capable_javap(jar: Path) -> None:
+    """Refuses to run when javap is older than the class files it must read.
+
+    Behaviour of an under-versioned javap is not consistent across JDKs - some abort,
+    some parse anyway - so neither a crash nor a clean run tells you the index is
+    complete. Compare the versions up front instead of trusting the output.
+    """
+    with zipfile.ZipFile(jar) as zf:
+        entry = next((n for n in zf.namelist() if n.endswith(".class")), None)
+        if entry is None:
+            return
+        # Class file header: magic (4 bytes), minor (2), major (2). major 65 == Java 21.
+        class_java = int.from_bytes(zf.read(entry)[6:8], "big") - 44
+    banner = subprocess.run([JAVAP, "-version"], capture_output=True, text=True).stdout
+    javap_java = int(banner.strip().split(".")[0] or 0)
+    if javap_java < class_java:
+        raise SystemExit(
+            f"{JAVAP} is Java {javap_java} but {jar.name} holds Java {class_java} classes. "
+            f"Point JAVA_HOME at a JDK {class_java}+ - an older javap may abort or silently "
+            "under-report, and neither is a result worth acting on."
+        )
 
 
 def javap(classpath: Path, args: list[str], names: list[str]) -> str:
@@ -220,6 +249,7 @@ def main() -> int:
             print(f"!! {mod_jar.name} -> {version}: no server jar published - cannot verify")
             failed = 1
             continue
+        require_capable_javap(jar)
         index = members_of(jar, set(refs))
         missing = [
             f"{owner}.{name}{descriptor}"
