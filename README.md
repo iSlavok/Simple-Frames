@@ -50,7 +50,7 @@ By default shears and leather act on **left-click**; honeycomb and axe act on **
 
 Running a subcommand without a value prints the current setting.
 
-**Permissions.** The command is guarded by the node `simpleframes.command`. If [fabric-permissions-api](https://modrinth.com/mod/fabric-permissions-api) (e.g. via LuckPerms) is installed, grant that node; otherwise it falls back to vanilla operator **level 3**.
+**Permissions.** The command is guarded by the node `simpleframes.command`. If [fabric-permissions-api](https://modrinth.com/mod/fabric-permissions-api) (e.g. via LuckPerms) is installed, grant that node; otherwise it falls back to vanilla operator **level 3**. On 26.2+ the check goes through Fabric API's permission API (node `simpleframes:command`); on 26.1.x only the operator level counts.
 
 **(Plugin only)** Each interaction is additionally gated by a permission node — `simpleframes.use.shear`, `simpleframes.use.restore`, `simpleframes.use.wax`, `simpleframes.use.unwax` — all `default: true`, so everything works out of the box. Revoke a node to stop those players from using that interaction.
 
