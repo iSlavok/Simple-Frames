@@ -63,10 +63,12 @@ class Config {
         try {
             val br = BufferedReader(FileReader(configFile))
             var line = br.readLine()
+            val present = mutableSetOf<String>()
             while (line != null) {
                 if (!line.startsWith("#") && line.contains("=")) {
                     val idx = line.indexOf("=")
                     val key = line.substring(0, idx).trim()
+                    present += key
                     var value = line.substring(idx + 1)
                     if (value.contains("#")) value = value.substring(0, value.indexOf("#"))
                     value = value.trim()
@@ -89,6 +91,9 @@ class Config {
                 line = br.readLine()
             }
             br.close()
+            // A file written by an older release lacks the newer options. Add them, keeping
+            // every value that was just read, so they can be found and edited.
+            if (!present.containsAll(KEYS)) dump()
         } catch (e: IOException) {
             SimpleFramesMod.LOGGER.warn("Error on Config.load() .conf > " + e.message)
             dump()
@@ -128,5 +133,13 @@ class Config {
         } catch (e: IOException) {
             SimpleFramesMod.LOGGER.error("Error on Config.dump() > " + e.message)
         }
+    }
+
+    private companion object {
+        val KEYS = setOf(
+            "doShearsBreak", "fixWithLeather", "enableWax", "waxFullLock", "doAxeBreak",
+            "shearsButton", "leatherButton", "honeycombButton", "axeButton",
+            "doLeatherConsume", "doHoneycombConsume", "invisibleFrameName", "invisibleGlowFrameName",
+        )
     }
 }

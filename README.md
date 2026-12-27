@@ -5,14 +5,14 @@ A lightweight server-side Fabric mod that lets you make item frames **invisible*
 ## Features
 
 - ✂️ **Shear an item frame** to make it invisible. The frame stays fully functional — only its border disappears.
-- 🧵 **Restore it with leather** (optional). Right-click... err, *hit* an invisible frame with leather to bring the border back.
+- 🧵 **Restore it with leather** (optional). Hit an invisible frame with leather to bring the border back.
 - 🪄 **Persists on pickup.** Break an invisible frame and it drops as a special item that keeps its invisibility when placed again.
 - ✨ **Glow item frames supported.** Vanilla glow frames can be made invisible too — the item keeps its fullbright glow, only the frame vanishes.
 - 🍯 **Wax a frame with honeycomb** to lock it — the item can no longer be rotated or swapped (just like waxing a sign), and its visibility is frozen too: shears and leather do nothing to a waxed frame until you un-wax it. Only frames that already hold an item can be waxed.
 - 🪓 **Un-wax with any axe.** Right-click a waxed frame with an axe to remove the wax (the axe takes durability, vanilla-style).
 - 🔒 **Optional full lock.** By default waxing only blocks right-click interactions; enable `waxFullLock` to also make a waxed frame invulnerable.
 - 🖱️ **Pick the button.** Each interaction (shears, leather, honeycomb, axe) can fire on left-click, right-click, or both — configurable per interaction.
-- ⚙️ **Configurable.** Toggle damage/consumption for every tool and every part of the wax feature, plus per-action permission nodes (plugin) — via config file or in-game command.
+- ⚙️ **Configurable.** Toggle damage/consumption for every tool and every part of the wax feature, plus per-action permission nodes (plugin) — via config file, in-game command, or a config screen in single-player ([Mod Menu](https://modrinth.com/mod/modmenu) + [YACL](https://modrinth.com/mod/yacl), Minecraft 1.19.4+).
 - 🖥️ **Server-side.** No client mod required for other players to see the effect.
 
 ## Usage
@@ -89,14 +89,14 @@ doHoneycombConsume=true
 
 ## Requirements
 
-- Minecraft **1.18 – 26.2** (every version in between is supported)
+- Minecraft **1.18 – 26.4.1** (every version in between is supported)
 - [Fabric Loader](https://fabricmc.net/)
 - [Fabric API](https://modrinth.com/mod/fabric-api)
 - [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin)
 
 ## Supported versions
 
-Built from a single source with [Stonecutter](https://stonecutter.kikugie.dev/): one jar per build anchor, each covering a patch band. Every Minecraft version from 1.18 to 26.2 is published with no gaps.
+Built from a single source with [Stonecutter](https://stonecutter.kikugie.dev/): one jar per build anchor, each covering a patch band. Every Minecraft version from 1.18 to 26.4.1 is covered with no gaps.
 
 | Build anchor | Covers | Java |
 | --- | --- | --- |
@@ -105,14 +105,19 @@ Built from a single source with [Stonecutter](https://stonecutter.kikugie.dev/):
 | 1.20.4 | 1.20 – 1.20.4 | 17 |
 | 1.20.6 | 1.20.5 – 1.20.6 | 21 |
 | 1.21.1 | 1.21 – 1.21.1 | 21 |
-| 1.21.8 | 1.21.2 – 1.21.8 | 21 |
-| 1.21.10 | 1.21.9 – 1.21.11 | 21 |
+| 1.21.3 | 1.21.2 – 1.21.3 | 21 |
+| 1.21.4 | 1.21.4 | 21 |
+| 1.21.8 | 1.21.5 – 1.21.8 | 21 |
+| 1.21.10 | 1.21.9 – 1.21.10 | 21 |
+| 1.21.11 | 1.21.11 | 21 |
 | 26.1.2 | 26.1 – 26.1.2 | 25 |
 | 26.2 | 26.2 | 25 |
+| 26.3 | 26.3 | 25 |
+| 26.4.1 | 26.4 – 26.4.1 | 25 |
 
 ## Building
 
-Requires a JDK matching the newest target you build (**JDK 25** to build the 26.x anchors; JDK 17/21 build only the yarn anchors — the 26.x nodes are auto-skipped below JDK 25).
+Requires **JDK 25** (the Gradle daemon is pinned to it) plus JDK 17 and 21 for the server tests.
 
 ```bash
 ./gradlew build            # builds every version
@@ -120,6 +125,17 @@ Requires a JDK matching the newest target you build (**JDK 25** to build the 26.
 ```
 
 Each anchor's jar lands in `versions/<anchor>/build/libs/`.
+
+## Checks
+
+An anchor is compiled against a single Minecraft version but claims a whole band, and compiling proves nothing about the versions it was not compiled against: members move within a patch band, which ships as a `NoSuchMethodError` on somebody's server. So every claimed version is checked:
+
+```bash
+scripts/check.sh           # build, tests, plugin, and every jar against every version it claims
+scripts/check.sh --smoke   # also plays on a real server of every version, mod and plugin
+```
+
+CI runs the same script. To support a new patch, add it to `gameVersions` in the build script and to `minecraft_versions` in `gradle.properties`, then let the checks decide. The `minecraft` range in `fabric.mod.json` is derived from that list, never written by hand.
 
 ## Server plugin (Paper / Purpur / Folia)
 
