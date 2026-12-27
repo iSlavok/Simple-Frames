@@ -19,10 +19,24 @@ import net.minecraft.entity.Entity;
 public final class FrameTags {
     public static final String INVISIBLE = "invisibleframe";
     public static final String WAXED = "waxedframe";
+    /**
+     * What Seamless Frames, the mod this one replaces, puts on an invisible frame since its
+     * 1.21 release (before that it used the same tag as INVISIBLE). Read, never written.
+     */
+    private static final String SEAMLESS_INVISIBLE = "SeamlessFramesInternalScoreboardTeam";
 
     private FrameTags() {}
 
     public static boolean has(Entity entity, String tag) {
+        return hasTag(entity, tag) || (tag.equals(INVISIBLE) && hasTag(entity, SEAMLESS_INVISIBLE));
+    }
+
+    public static void remove(Entity entity, String tag) {
+        removeTag(entity, tag);
+        if (tag.equals(INVISIBLE)) removeTag(entity, SEAMLESS_INVISIBLE);
+    }
+
+    private static boolean hasTag(Entity entity, String tag) {
         //? if >=1.22 {
         /*return entity.entityTags().contains(tag);*/
         //?} elif >=1.19 {
@@ -42,7 +56,7 @@ public final class FrameTags {
         //?}
     }
 
-    public static void remove(Entity entity, String tag) {
+    private static void removeTag(Entity entity, String tag) {
         //? if >=1.22 {
         /*entity.removeTag(tag);*/
         //?} elif >=1.20 {

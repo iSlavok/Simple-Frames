@@ -6,6 +6,7 @@ The mod (Fabric) and the plugin (Paper) are meant to behave the same, so both ru
 FRAME = "0f3a1c52-7d1e-4b6a-9c55-2f1e6a7b8c9d"
 FRAME_INTS = "[I;255466578,2099137386,-1672138978,1786481821]"
 AT = "@e[type=item_frame,limit=1,sort=nearest"
+SEAMLESS_TAG = "SeamlessFramesInternalScoreboardTeam"
 
 
 def prepare(folder, platform, version):
@@ -82,4 +83,37 @@ def scenario(ctx):
     hold("stick")
     bot.interact(FRAME)
     ctx.eventually(lambda: not frame("ItemRotation:0b"), "an axe removes the wax")
+    if ctx.platform == "fabric":
+        seamless_frames(ctx, bot, item, hold, frame)
     ctx.check(bot.kicked is None, f"the player stayed online ({bot.kicked})")
+
+
+def seamless_frames(ctx, bot, item, hold, frame):
+    """Frames placed by Seamless Frames, which this mod replaces, carry a different tag."""
+    def place(uuid, ints):
+        ctx.command("kill @e[type=item_frame]")
+        ctx.ticks(5)
+        bot.track(uuid)
+        ctx.command(f"summon item_frame 0 -59 2 {{Facing:2b,Invisible:1b,Item:{item},UUID:{ints},"
+                    f'Tags:["{SEAMLESS_TAG}"]}}')
+        bot.entity(uuid)
+
+    marker = ('components:{"minecraft:custom_data":{invisibleframe:1b}}' if ctx.key >= (1, 20, 5)
+              else "tag:{invisibleframe:1b}")
+    dropped = f'{{id:"minecraft:item_frame",{marker}}}'
+
+    place("0f3a1c52-7d1e-4b6a-9c55-2f1e6a7b8c9e", "[I;255466578,2099137386,-1672138978,1786481822]")
+    hold("stick")
+    bot.attack("0f3a1c52-7d1e-4b6a-9c55-2f1e6a7b8c9e")
+    ctx.eventually(lambda: not frame("Invisible:1b"), "an old frame shows up when its item is taken out")
+    ctx.ticks(12)
+    bot.attack("0f3a1c52-7d1e-4b6a-9c55-2f1e6a7b8c9e")
+    ctx.eventually(lambda: ctx.test(f"entity @e[type=item,nbt={{Item:{dropped}}}]")
+                   or ctx.test(f"entity @a[nbt={{Inventory:[{dropped}]}}]"),
+                   "an old frame drops as an invisible frame")
+
+    place("0f3a1c52-7d1e-4b6a-9c55-2f1e6a7b8c9f", "[I;255466578,2099137386,-1672138978,1786481823]")
+    hold("leather")
+    bot.attack("0f3a1c52-7d1e-4b6a-9c55-2f1e6a7b8c9f")
+    ctx.eventually(lambda: not frame("Invisible:1b"), "leather makes an old frame visible again")
+    ctx.check(not ctx.test(f"entity @e[type=item_frame,tag={SEAMLESS_TAG}]"), "leather removes the old tag")
