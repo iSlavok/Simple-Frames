@@ -4,7 +4,7 @@ Make your item frames **invisible** — shear a frame and the wooden border disa
 
 You can also **wax** a frame with honeycomb to lock the item in place.
 
-Fully **server-side**: install it on the server and every vanilla client sees the effect — **no client mod required**. Available as a **Fabric mod** and as a **Paper / Purpur / Folia plugin** for Minecraft **1.18 – 26.4.1**.
+Fully **server-side**: install it on the server and every vanilla client sees the effect — **no client mod required**.
 
 ## ✨ Features
 
