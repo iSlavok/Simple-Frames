@@ -180,8 +180,13 @@ publishMods {
     modrinth {
         projectId.set(providers.gradleProperty("modrinth_id"))
         accessToken.set(providers.environmentVariable("MODRINTH_TOKEN"))
+        // Modrinth guesses when this is missing, and rejects projects over it. Server-side only;
+        // players can join without the mod.
+        environment.set(SERVER_ONLY)
         minecraftVersions.addAll(u.gameVersions)
         requires("fabric-api")
         requires("fabric-language-kotlin")
+        // The config screen; the mod works without it.
+        optional("modmenu", "yacl")
     }
 }
